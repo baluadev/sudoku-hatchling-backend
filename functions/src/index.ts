@@ -1,10 +1,12 @@
 import * as functions from "firebase-functions";
 import * as admin from "firebase-admin";
+import {FieldValue} from "firebase-admin/firestore";
 import express, {Request, Response} from "express";
 import cors from "cors";
 
 admin.initializeApp();
 const db = admin.firestore();
+// const FieldValue = admin.firestore.FieldValue;
 
 const app = express();
 app.use(cors({origin: true}));
@@ -50,7 +52,7 @@ app.post("/register", async (req: Request, res: Response) => {
     await docRef.set({
       username,
       fcmToken,
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
     });
 
     return res.status(200).json({
@@ -105,26 +107,24 @@ app.get("/leaderboard", async (req: Request, res: Response) => {
 
 app.post("/leaderboard", async (req: Request, res: Response) => {
   const {userId, username, stars, totalGames, winGames} = req.body;
+
   try {
     if (!userId) {
-      throw new functions.https.HttpsError(
-        "invalid-argument",
-        "Missing user"
-      );
+      throw new functions.https.HttpsError("invalid-argument", "Missing user");
     }
 
     // Cập nhật Firestore
-    await db.collection("leaderboard").doc(userId).set(
+    const docRef = db.collection("leaderboard").doc(userId);
+    await docRef.set(
       {
         username,
         stars,
         totalGames,
         winGames,
-        lastPlayed: admin.firestore.FieldValue.serverTimestamp(),
+        lastPlayed: FieldValue.serverTimestamp(),
       },
       {merge: true}
     );
-
     const snapshot = await db
       .collection("leaderboard")
       .orderBy("stars", "desc")
@@ -178,6 +178,8 @@ app.post("/leaderboard", async (req: Request, res: Response) => {
       success: true,
     });
   } catch (error: any) {
+    console.log("Errors leaderboard:", error);
+
     return res.status(500).json({
       success: false,
       message: "Cập nhật không thành công, liên hệ Admin",
